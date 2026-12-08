@@ -1,0 +1,5 @@
+Acme Corp was founded in 2015 in Pune, India. We make solar-powered water pumps.
+Our return policy allows returns within 30 days of purchase with the original receipt.
+Support is available Monday to Friday, 9 AM to 6 PM IST at support@acme.example.
+The standard warranty for all pumps is 2 years, covering manufacturing defects only.
+Shipping within India takes 3 to 5 business days. International shipping takes 10 to 14 business days.
