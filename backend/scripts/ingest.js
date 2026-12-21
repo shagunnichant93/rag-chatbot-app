@@ -13,7 +13,8 @@ async function main() {
   }
   for (const file of files) {
     const text = fs.readFileSync(path.join(DOCS_DIR, file), "utf-8");
-    const count = await ingestDocument(file, text);
+    // "public" means every visitor can search these documents
+    const count = await ingestDocument(file, text, "public");
     console.log(`Ingested ${file}: ${count} chunk(s)`);
   }
   console.log("Done! Your documents are now stored in Pinecone.");

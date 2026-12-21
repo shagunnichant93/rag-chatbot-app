@@ -12,6 +12,20 @@
     header h1 { margin: 0; font-size: 20px; }
     header p { margin: 4px 0 0; font-size: 13px; opacity: .85; }
     #status { font-size: 12px; padding: 6px 20px; background: #fef3c7; color: #92400e; display: none; }
+
+    .upload { padding: 12px 20px; border-bottom: 1px solid #e5e7eb; background: #fafafa; }
+    .upload-title { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+    .upload-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .upload-row input[type=file] { flex: 1; min-width: 0; font-size: 13px; }
+    .btn-small { padding: 8px 14px; font-size: 13px; }
+    .upload-msg { margin-top: 8px; font-size: 12px; color: #065f46; }
+    .upload-msg.error { color: #991b1b; }
+    .docs { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .docs li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px 10px; }
+    .docs .doc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .docs .doc-meta { color: #6b7280; margin-left: 6px; }
+    .btn-del { background: transparent; color: #dc2626; border: 1px solid #dc2626; padding: 4px 10px; font-size: 12px; }
+
     #messages { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
     .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; line-height: 1.45; white-space: pre-wrap; }
     .user { align-self: flex-end; background: #4f46e5; color: #fff; border-bottom-right-radius: 4px; }
@@ -19,7 +33,7 @@
     .sources { margin-top: 8px; font-size: 12px; color: #6b7280; }
     .error { background: #fee2e2; color: #991b1b; }
     form { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid #e5e7eb; }
-    input { flex: 1; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; }
+    input[type=text] { flex: 1; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; }
     button { padding: 12px 18px; border: 0; border-radius: 8px; background: #4f46e5; color: #fff; font-size: 15px; cursor: pointer; }
     button:disabled { opacity: .5; cursor: not-allowed; }
     .hints { padding: 0 20px 8px; display: flex; gap: 8px; flex-wrap: wrap; }
@@ -30,11 +44,22 @@
   <div class="app">
     <header>
       <h1>Document Q&amp;A Chatbot</h1>
-      <p>Ask questions about the uploaded documents. Answers come only from those documents (RAG).</p>
+      <p>Ask about the sample documents, or upload your own. Answers come only from documents (RAG).</p>
     </header>
-    <div id="status">Waking up the server... the first answer can take up to a minute.</div>
+    <div id="status">Waking up the server... the first request can take up to a minute.</div>
+
+    <div class="upload">
+      <p class="upload-title">Upload your own document (.txt, .md or .pdf, max 2 MB)</p>
+      <div class="upload-row">
+        <input type="file" id="fileInput" accept=".txt,.md,.pdf" />
+        <button type="button" id="uploadBtn" class="btn-small">Upload</button>
+      </div>
+      <div id="uploadMsg" class="upload-msg"></div>
+      <ul id="docs" class="docs"></ul>
+    </div>
+
     <div id="messages">
-      <div class="msg bot">Hi! Ask me anything about the documents.</div>
+      <div class="msg bot">Hi! Ask me about the sample company documents, or upload your own file above and ask about it.</div>
     </div>
     <div class="hints">
       <span class="hint">What is the return policy?</span>

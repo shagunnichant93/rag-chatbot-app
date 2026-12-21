@@ -7,9 +7,20 @@ const CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || "gemini-3.5-flash-lite";
 const DIMENSION = 768; // Pinecone index dimension must be 768
 const TOP_K = 4;
 
+// Limits for files uploaded by visitors (about 15,000 words)
+export const MAX_CHUNKS = 150;
+
+// Documents you ingest yourself (backend/docs) belong to "public" and everyone can search them.
+// Each visitor's uploads belong to their own session id and only they can search them.
+const PUBLIC = "public";
+
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const pinecone = new Pinecone({ apiKey: process.env.PINECONE_API_KEY });
 const index = pinecone.index(process.env.PINECONE_INDEX || "rag-chatbot");
+
+const safeNameOf = (source) => source.replace(/[^a-zA-Z0-9]/g, "-");
+const vectorId = (owner, source, i) =>
+  owner === PUBLIC ? `${safeNameOf(source)}-${i}` : `${owner}-${safeNameOf(source)}-${i}`;
 
 // Split long text into overlapping pieces so ideas are not cut in half
 export function chunkText(text, size = 800, overlap = 150) {
@@ -36,19 +47,24 @@ async function embed(texts, taskType) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // INGEST: chunk a document, embed the chunks, store them in Pinecone
-export async function ingestDocument(source, text) {
+export async function ingestDocument(source, text, owner = PUBLIC) {
   const chunks = chunkText(text);
-  const safeName = source.replace(/[^a-zA-Z0-9]/g, "-");
-  const BATCH = 20;
 
+  if (owner !== PUBLIC && chunks.length > MAX_CHUNKS) {
+    const err = new Error("This file has too much text (limit is about 15,000 words).");
+    err.isUserError = true;
+    throw err;
+  }
+
+  const BATCH = 20;
   for (let i = 0; i < chunks.length; i += BATCH) {
     const batch = chunks.slice(i, i + BATCH);
     const vectors = await embed(batch, "RETRIEVAL_DOCUMENT");
     await index.upsert(
       batch.map((chunk, j) => ({
-        id: `${safeName}-${i + j}`,
+        id: vectorId(owner, source, i + j),
         values: vectors[j],
-        metadata: { source, text: chunk },
+        metadata: { source, text: chunk, owner },
       }))
     );
     await sleep(500); // stay friendly to free-tier rate limits
@@ -56,14 +72,23 @@ export async function ingestDocument(source, text) {
   return chunks.length;
 }
 
+// DELETE: remove all stored chunks of one document that belongs to this owner
+export async function deleteDocument(source, owner) {
+  const ids = Array.from({ length: MAX_CHUNKS }, (_, i) => vectorId(owner, source, i));
+  await index.deleteMany(ids);
+}
+
 // ASK: find the most relevant chunks, then let the LLM answer from them
-export async function askQuestion(question) {
+// A visitor can search the public documents plus their own uploads, never other people's.
+export async function askQuestion(question, owner) {
   const [queryVector] = await embed([question], "RETRIEVAL_QUERY");
+  const owners = owner ? [PUBLIC, owner] : [PUBLIC];
 
   const result = await index.query({
     vector: queryVector,
     topK: TOP_K,
     includeMetadata: true,
+    filter: { owner: { $in: owners } },
   });
 
   const matches = result.matches || [];
