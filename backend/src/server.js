@@ -12,7 +12,8 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 app.set("trust proxy", 1); // needed behind Render's proxy so rate limits see the real IP
-app.use(cors({ origin: process.env.FRONTEND_URL || "*" }));
+const FRONTEND_URL = (process.env.FRONTEND_URL || "*").trim().replace(/\/+$/, "");
+app.use(cors({ origin: FRONTEND_URL }));
 app.use(express.json({ limit: "10kb" }));
 
 // ---------- Helpers ----------
