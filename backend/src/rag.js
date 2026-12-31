@@ -78,6 +78,16 @@ export async function deleteDocument(source, owner) {
   await index.deleteMany(ids);
 }
 
+const DONT_KNOW = "I don't know based on the documents.";
+
+// True when the bot's answer IS the "I don't know" reply: it starts or ends with that sentence.
+// (An answer that only mentions it in the middle of real information keeps its sources.)
+const DONT_KNOW_PATTERN = /^\s*i don't know based on the documents|i don't know based on the documents[\s.!]*$/i;
+export function isDontKnow(answer) {
+  const text = String(answer || "").replace(/[\u2018\u2019]/g, "'").trim();
+  return DONT_KNOW_PATTERN.test(text);
+}
+
 // ASK: find the most relevant chunks, then let the LLM answer from them
 // A visitor can search the public documents plus their own uploads, never other people's.
 export async function askQuestion(question, owner) {
@@ -112,11 +122,16 @@ export async function askQuestion(question, owner) {
     },
   });
 
-  const sources = matches.map((m) => ({
-    source: m.metadata.source,
-    score: Number(m.score.toFixed(3)),
-    snippet: m.metadata.text.slice(0, 160),
-  }));
+  const answer = (response.text || "").trim() || DONT_KNOW;
 
-  return { answer: response.text, sources };
+  // If the bot says it does not know, the matched files did not help, so show no sources
+  const sources = isDontKnow(answer)
+    ? []
+    : matches.map((m) => ({
+        source: m.metadata.source,
+        score: Number(m.score.toFixed(3)),
+        snippet: m.metadata.text.slice(0, 160),
+      }));
+
+  return { answer, sources };
 }

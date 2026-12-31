@@ -63,7 +63,10 @@ async function ask(question) {
     if (!res.ok) {
       addMessage(data.error || "Request failed.", "bot error");
     } else {
-      addMessage(data.answer, "bot", data.sources);
+      // Do not show "Sources:" when the bot says it does not know
+      const reply = (data.answer || "").replace(/[\u2018\u2019]/g, "'").trim();
+      const dontKnow = /^\s*i don't know based on the documents|i don't know based on the documents[\s.!]*$/i.test(reply);
+      addMessage(data.answer, "bot", dontKnow ? [] : data.sources);
     }
   } catch (err) {
     thinking.remove();
