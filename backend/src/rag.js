@@ -7,6 +7,11 @@ const CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || "gemini-3.5-flash-lite";
 const DIMENSION = 768; // Pinecone index dimension must be 768
 const TOP_K = 4;
 
+// A chunk must be at least this similar to the question (0 to 1) to be used.
+// Lower = more lenient, higher = stricter. Set MIN_SCORE in .env to tune it (see README).
+const parsedMin = parseFloat(process.env.MIN_SCORE);
+export const MIN_SCORE = Number.isFinite(parsedMin) ? Math.min(Math.max(parsedMin, 0), 1) : 0.45;
+
 // Limits for files uploaded by visitors (about 15,000 words)
 export const MAX_CHUNKS = 150;
 
@@ -102,11 +107,17 @@ export async function askQuestion(question, owner) {
   });
 
   const matches = result.matches || [];
-  if (matches.length === 0) {
-    return { answer: "I don't know based on the documents.", sources: [] };
+
+  // Print the scores (not the question) in the server log so you can tune MIN_SCORE
+  console.log(`top scores: ${matches.map((m) => m.score.toFixed(3)).join(", ") || "none"} (MIN_SCORE ${MIN_SCORE})`);
+
+  // Keep only chunks that are similar enough to the question
+  const relevant = matches.filter((m) => m.score >= MIN_SCORE);
+  if (relevant.length === 0) {
+    return { answer: DONT_KNOW, sources: [] }; // nothing related found, so no AI call is needed
   }
 
-  const context = matches
+  const context = relevant
     .map((m, n) => `[${n + 1}] (from ${m.metadata.source})\n${m.metadata.text}`)
     .join("\n\n");
 
@@ -127,7 +138,7 @@ export async function askQuestion(question, owner) {
   // If the bot says it does not know, the matched files did not help, so show no sources
   const sources = isDontKnow(answer)
     ? []
-    : matches.map((m) => ({
+    : relevant.map((m) => ({
         source: m.metadata.source,
         score: Number(m.score.toFixed(3)),
         snippet: m.metadata.text.slice(0, 160),
